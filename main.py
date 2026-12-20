@@ -4,29 +4,43 @@ import requests
 
 app = FastAPI()
 
-DEEPSEEK_API_URL = "https://api.deepseek.com/v1/chat/completions"
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 @app.post("/")
 async def main(request: Request):
     body = await request.json()
     user_text = body["request"]["original_utterance"]
 
-    response = requests.post(
-        DEEPSEEK_API_URL,
-        headers={"Authorization": f"Bearer {DEEPSEEK_API_KEY}"},
-        json={
-            "model": "deepseek-chat",
-            "messages": [{"role": "user", "content": user_text}],
-        }
-    )
-    answer = response.json()["choices"][0]["message"]["content"]
+    print("KEY EXISTS:", bool(GROQ_API_KEY))
 
+    response = requests.post(
+        GROQ_API_URL,
+        headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+        json={
+            "model": "llama-3.1-8b-instant",
+            "messages": [{"role": "user", "content": user_text}],
+        },
+        timeout=10,
+    )
+
+    if response.status_code != 200:
+        print("GROQ ERROR:", response.status_code, response.text)
+        return {
+            "version": body["version"],
+            "session": body["session"],
+            "response": {
+                "end_session": False,
+                "text": "Нейросеть временно недоступна. Проверьте логи.",
+            },
+        }
+
+    answer = response.json()["choices"][0]["message"]["content"]
     return {
         "version": body["version"],
         "session": body["session"],
         "response": {
             "end_session": False,
-            "text": answer
-        }
+            "text": answer,
+        },
     }
